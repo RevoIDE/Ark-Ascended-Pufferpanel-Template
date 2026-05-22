@@ -1,0 +1,165 @@
+{
+    "type": "game",
+    "name": "ark_ascended",
+    "display": "ARK: Survival Ascended",
+    "data": {
+        "admin_password": {
+            "type": "string",
+            "value": "",
+            "display": "Admin Password",
+            "desc": "Password used for RCON and the in-game EnableCheats command. Do not leave empty.",
+            "required": true,
+            "userEdit": false
+        },
+        "battleye_flag": {
+            "type": "string",
+            "value": "-NoBattlEye",
+            "display": "BattlEye Flag",
+            "desc": "Set to '-NoBattlEye' to disable anti-cheat, or leave empty to enable BattlEye.",
+            "required": false,
+            "userEdit": false
+        },
+        "extra_flags": {
+            "type": "string",
+            "value": "",
+            "display": "Additional Flags (-)",
+            "desc": "Additional command-line arguments. Example: -crossplay -ForceAllowCaveFlyers",
+            "required": false,
+            "userEdit": false
+        },
+        "extra_params": {
+            "type": "string",
+            "value": "",
+            "display": "Additional Parameters (?)",
+            "desc": "Additional URL parameters starting with '?'. Example: ?AllowCrateSpawnsOnTopOfStructures=True",
+            "required": false,
+            "userEdit": false
+        },
+        "max_players": {
+            "type": "integer",
+            "value": 70,
+            "display": "Maximum Players",
+            "desc": "Maximum number of players allowed on the server (1–200).",
+            "required": true,
+            "userEdit": false
+        },
+        "mod_ids": {
+            "type": "string",
+            "value": "",
+            "display": "Mod IDs",
+            "desc": "Comma-separated CurseForge IDs with NO spaces. Example: 1234,5678,9012. Leave empty to disable mods.",
+            "required": false,
+            "userEdit": false
+        },
+        "pve_param": {
+            "type": "string",
+            "value": "?ServerPVE=True",
+            "display": "PvE Mode",
+            "desc": "Set to '?ServerPVE=True' to enable PvE mode, or leave empty for PvP.",
+            "required": false,
+            "userEdit": false
+        },
+        "rcon_port": {
+            "type": "integer",
+            "value": 7778,
+            "display": "RCON Port",
+            "desc": "TCP port used for remote control via RCON.",
+            "required": true,
+            "userEdit": false
+        },
+        "server_map": {
+            "type": "string",
+            "value": "TheIsland_WP",
+            "display": "Server Map",
+            "desc": "Map to load. Available values: TheIsland_WP, ScorchedEarth_WP, TheCenter_WP, Aberration_WP, Extinction_WP.",
+            "required": true,
+            "userEdit": false
+        },
+        "server_password": {
+            "type": "string",
+            "value": "",
+            "display": "Server Password",
+            "desc": "Password required to join the server. Leave blank for a public server.",
+            "required": false,
+            "userEdit": false
+        },
+        "server_port": {
+            "type": "integer",
+            "value": 7777,
+            "display": "Game Port (UDP)",
+            "desc": "Main UDP port used by the game server.",
+            "required": true,
+            "userEdit": false
+        },
+        "session_name": {
+            "type": "string",
+            "value": "My ARK: Survival Ascended Server",
+            "display": "Server Name",
+            "desc": "Display name shown in the server list. This is an unofficial server.",
+            "required": true,
+            "userEdit": false
+        }
+    },
+    "install": [
+        {
+            "type": "command",
+            "commands": [
+                "echo '--- [1/5] Installing SteamCMD ---'",
+                "bash -c 'curl -sL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xzf - --no-same-owner -C .'",
+                "echo '--- [2/5] Preparing directories ---'",
+                "mkdir -p steamapps .steam/sdk32 .steam/sdk64 ShooterGame/Saved/Logs proton proton_data",
+                "echo '--- [3/5] Installing the game via SteamCMD (app 2430930, Windows platform) ---'",
+                "bash -c 'HOME=$(pwd) ./steamcmd.sh +force_install_dir $(pwd) +login anonymous +@sSteamCmdForcePlatformType windows +app_update 2430930 validate +quit'",
+                "bash -c 'cp linux64/steamclient.so .steam/sdk64/steamclient.so 2>/dev/null || true'",
+                "bash -c 'cp linux32/steamclient.so .steam/sdk32/steamclient.so 2>/dev/null || true'",
+                "echo '--- [4/5] Downloading Proton GE (GE-Proton9-27) ---'",
+                "bash -c 'curl -sL https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton9-27/GE-Proton9-27.tar.gz | tar -xzf - --no-same-owner -C proton --strip-components=1'",
+                "echo '--- [5/5] Cleaning up! ---'",
+                "bash -c 'rm -rf ShooterGame/Content/Movies || true'",
+                "bash -c 'echo \"--fresh install--\" > ShooterGame/Saved/Logs/ShooterGame.log'",
+                "echo '--- Installation successful ---'"
+            ]
+        }
+    ],
+    "uninstall": null,
+    "run": {
+        "command": "bash start.sh",
+        "stop": "^C",
+        "pre": [
+            {
+                "type": "writefile",
+                "target": "start.sh",
+                "text": "#!/bin/bash\nset -x\n\n# Environment variables\nexport STEAM_COMPAT_CLIENT_INSTALL_PATH=\"$(pwd)/.steam\"\nexport STEAM_COMPAT_DATA_PATH=\"$(pwd)/proton_data\"\nexport PROTON_LOG=1\nexport WINEDEBUG=-all\n\n# Clean fsync/esync files\nrm -f /dev/shm/wine-*-fsync /dev/shm/wine-*-server 2>/dev/null || true\n\nARK_EXE=\"./Steam/steamapps/common/ARK Survival Ascended Dedicated Server/ShooterGame/Binaries/Win64/ArkAscendedServer.exe\"\nARK_LOG=\"./Steam/steamapps/common/ARK Survival Ascended Dedicated Server/ShooterGame/Saved/Logs/ShooterGame.log\"\n\n# Mod flags\nMOD_IDS=\"${mod_ids}\"\nMODS_FLAG=\"\"\nif [ -n \"$MOD_IDS\" ]; then\n  MODS_FLAG=\"-mods=$MOD_IDS\"\nfi\n\n# ARK main arguments\nARK_URL=\"${server_map}?listen?MaxPlayers=${max_players}?SessionName=${session_name}?Port=${server_port}?QueryPort=27015?RCONPort=${rcon_port}?RCONEnabled=True${pve_param}?ServerPassword=${server_password}?ServerAdminPassword=${admin_password}${extra_params}\"\n\necho \"[ARK-SA] Starting...\"\necho \"[ARK-SA] ARK_EXE=$ARK_EXE\"\necho \"[ARK-SA] ARK_URL=$ARK_URL\"\n\nif [ ! -f \"$ARK_EXE\" ]; then\n  echo \"[ARK-SA] ERROR: binary not found: $ARK_EXE\"\n  exit 1\nfi\n\nmkdir -p \"$(dirname \"$ARK_LOG\")\"\ntouch \"$ARK_LOG\"\n\nshutdown_server() {\n  echo \"[ARK-SA] Stop requested...\"\n  if command -v rcon >/dev/null 2>&1; then\n    rcon -t rcon -a 127.0.0.1:${rcon_port} -p \"${admin_password}\" SaveWorld || true\n    rcon -t rcon -a 127.0.0.1:${rcon_port} -p \"${admin_password}\" DoExit || true\n  fi\n  if [ -n \"$ARK_PID\" ]; then\n    wait \"$ARK_PID\" || true\n  fi\n  echo \"[ARK-SA] Server stopped.\"\n  exit 0\n}\n\ntrap shutdown_server 15 2\n\n./proton/proton run \"$ARK_EXE\" \"$ARK_URL\" -server -log -Port=\"${server_port}\" -QueryPort=27015 -WinLiveMaxPlayers=\"${max_players}\" -oldconsole -servergamelog ${battleye_flag} $MODS_FLAG ${extra_flags} &\nARK_PID=$!\n\necho \"[ARK-SA] PID=$ARK_PID\"\n\ntail -c0 -F \"$ARK_LOG\" --pid=$ARK_PID &\n\nwait \"$ARK_PID\"\n"
+            }
+        ],
+        "stdin": {
+            "type": "stdin"
+        },
+        "autostart": false,
+        "autorecover": false,
+        "autorestart": false
+    },
+    "environment": {
+        "type": "host",
+        "mounts": [],
+        "disableUnshare": false
+    },
+    "supportedEnvironments": [
+        {
+            "type": "standard"
+        }
+    ],
+    "requirements": {
+        "arch": "amd64"
+    },
+    "stats": {
+        "type": ""
+    },
+    "query": {
+        "type": ""
+    },
+    "keepAlive": {
+        "frequency": "",
+        "command": ""
+    }
+}
